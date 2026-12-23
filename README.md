@@ -25,6 +25,25 @@ pi -e npm:pi-agent-wait
 [pi-background-tasks](https://www.npmjs.com/package/pi-background-tasks).
 The plain `wait` tool has no dependencies.
 
+## Configuration
+
+All budgets are env vars, read once at extension load (Pi startup). Set
+them in your shell profile. Values must be positive integers; invalid values
+fall back to the default and show a warning status on session start.
+
+| Env var | Default | Meaning |
+|---|---|---|
+| `PI_AGENT_WAIT_BUDGET_SECONDS` | `900` | Total blocking-wait budget shared by one agent run. |
+| `PI_AGENT_WAIT_MAX_SECONDS` | `300` | Per-call cap for `wait`. |
+| `PI_AGENT_WAIT_TASK_MAX_SECONDS` | `900` | Per-call cap for `wait_for_background_task`. |
+| `PI_AGENT_WAIT_MAX_YIELDS` | `8` | Consecutive unattended yields before user input is required. |
+
+For example, to raise the blocking budget to one hour:
+
+```bash
+export PI_AGENT_WAIT_BUDGET_SECONDS=3600
+```
+
 ## Tools
 
 ### `wait(seconds, reason, mode)`
@@ -93,7 +112,8 @@ sees its own.
 ## Limits
 
 - `wait`: 300s max per call. `wait_for_background_task`: 900s max.
-- Blocking waits share a 900s budget per agent run. The budget is reserved up
+- Blocking waits share a run budget (default 900s, see Configuration). The
+  budget is reserved up
   front so sibling tool calls can't double-spend it.
 - After 8 unattended yields in a row, further yields are refused until the
   user says something. This stops a self-waking wait chain from running

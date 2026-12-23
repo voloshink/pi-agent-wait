@@ -25,6 +25,7 @@
     "src/wake-coordinator.ts",
     "src/sanitize.ts",
     "src/yield-guard.ts",
+    "src/config.ts",
     "test-support/pi-coding-agent.d.ts"
   ]
 }

@@ -1,6 +1,6 @@
 {
   "name": "pi-agent-wait",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Interruptible, token-idle wait/yield primitives for Pi agents with aggregated host UI, batched wake coordination, event-driven background-task watches, and pi-subagents integration.",
   "type": "module",
   "license": "MIT",

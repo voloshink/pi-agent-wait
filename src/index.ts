@@ -13,16 +13,20 @@ import {
   registerPiSubagentsBackgroundWorkProvider,
   type TrackedBackgroundWork,
 } from "./background-work-provider.ts";
+import { loadWaitLimits } from "./config.ts";
 
-const MAX_GENERIC_WAIT_SECONDS = 300;
-const MAX_TASK_WAIT_SECONDS = 900;
-const AGENT_RUN_WAIT_BUDGET_SECONDS = 900;
+// Operator-tunable limits (env vars, see src/config.ts). Upstream defaults:
+// 900s run budget, 300s generic cap, 900s task cap, 8 consecutive yields.
+const { limits: waitLimits, warnings: configWarnings } = loadWaitLimits();
+const MAX_GENERIC_WAIT_SECONDS = waitLimits.maxGenericWaitSeconds;
+const MAX_TASK_WAIT_SECONDS = waitLimits.maxTaskWaitSeconds;
+const AGENT_RUN_WAIT_BUDGET_SECONDS = waitLimits.agentRunBudgetSeconds;
 const PROGRESS_UPDATE_SECONDS = 15;
 const STATUS_REQUEST_TIMEOUT_MS = 2_000;
 /** Tolerate a wait that reaches the EventBus just before bg_run publishes its task. */
 const TASK_ID_GRACE_MS = 2_000;
 /** Consecutive host waits armed without any user message in between. */
-const MAX_CONSECUTIVE_YIELDS = 8;
+const MAX_CONSECUTIVE_YIELDS = waitLimits.maxConsecutiveYields;
 /** If no agent run starts this soon after input, treat Pi as idle again. */
 const INPUT_ACTIVITY_FALLBACK_MS = 3_000;
 
@@ -127,7 +131,7 @@ export default function agentWaitExtension(pi: ExtensionAPI): void {
   const wakeCoordinator = new WakeCoordinator(pi);
   const backgroundWork = new BackgroundWorkTracker(pi.events);
   const yieldGuard = new YieldChainGuard(MAX_CONSECUTIVE_YIELDS);
-  let integrationWarning: string | undefined;
+  let startupWarnings: string[] = [...configWarnings];
   let inputFallbackTimer: ReturnType<typeof setTimeout> | undefined;
 
   try {
@@ -136,7 +140,9 @@ export default function agentWaitExtension(pi: ExtensionAPI): void {
     // Optional integration must never make the wait tools unavailable. Writing to
     // stdout/stderr here would corrupt Pi's TUI, so the message is held until a
     // session context with a real UI surface exists.
-    integrationWarning = `pi-subagents background-work integration disabled: ${error instanceof Error ? error.message : String(error)}`;
+    startupWarnings.push(
+      `pi-subagents background-work integration disabled: ${error instanceof Error ? error.message : String(error)}`,
+    );
   }
 
   const clearInputFallback = (): void => {
@@ -372,9 +378,9 @@ export default function agentWaitExtension(pi: ExtensionAPI): void {
     waitUiCoordinator.setAgentActive(false);
     wakeCoordinator.setAgentActive(false);
 
-    if (integrationWarning && ctx.hasUI) {
-      ctx.ui.setStatus("pi-agent-wait:integration-warning", `pi-agent-wait: ${integrationWarning}`);
-      integrationWarning = undefined;
+    if (startupWarnings.length > 0 && ctx.hasUI) {
+      ctx.ui.setStatus("pi-agent-wait:startup-warning", `pi-agent-wait: ${startupWarnings.join(" | ")}`);
+      startupWarnings = [];
     }
   });
 
